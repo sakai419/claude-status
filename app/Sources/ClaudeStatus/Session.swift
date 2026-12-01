@@ -6,6 +6,8 @@ import SwiftUI
 struct Session: Identifiable, Hashable {
     let id: String
     let cwd: String
+    /// cwd が git リポジトリの中なら、そのリポジトリの名前（origin があれば owner/name）。外なら空。
+    let repo: String
     let status: String
     let updatedAt: String
     let updatedEpoch: TimeInterval
@@ -40,6 +42,7 @@ struct Session: Identifiable, Hashable {
         guard !sid.isEmpty else { return nil }
         id = sid
         cwd = str("cwd")
+        repo = str("repo")
         status = str("status")
         updatedAt = str("updated_at")
         updatedEpoch = num("updated_epoch")
@@ -180,6 +183,17 @@ enum SessionGroup: Int, CaseIterable, Identifiable {
         case .completed: return .completed
         case .unknown: return .unknown
         }
+    }
+}
+
+/// セッションのいる git リポジトリの名前。一覧の行でパスの横に添える。
+struct RepoLabel: View {
+    let repo: String
+
+    var body: some View {
+        Label(repo, systemImage: "arrow.triangle.branch")
+            .labelStyle(.titleAndIcon)
+            .help("git リポジトリ: \(repo)")
     }
 }
 

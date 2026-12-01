@@ -37,6 +37,8 @@ cwd=$(printf '%s' "$input" | "$JQ" -r '.cwd // empty')
 tpath=$(printf '%s' "$input" | "$JQ" -r '.transcript_path // empty')
 [ -z "$cwd" ] && cwd="$PWD"
 valid_session_id "$session" || exit 0
+# cwd が git リポジトリの中ならその名前（外なら空）。cwd はセッション中に変わりうるので毎回取り直す。
+repo=$(repo_name "$cwd" 2>/dev/null || true)
 
 # このセッションを動かしている claude プロセスの PID を特定する。
 # 失敗した場合は空文字ではなく既存 JSON の pid を引き継ぐ（探索の一時的失敗で
@@ -147,7 +149,7 @@ epoch=$(date +%s)
 base='{}'
 [ -f "$sfile" ] && base=$(cat "$sfile")
 
-filter='.session_id = $sid | .cwd = $cwd | .status = $status | .updated_at = $ts | .updated_epoch = $epoch | .pid = $pid | .intent = (.intent // "") | .transcript_path = (if $tpath != "" then $tpath else (.transcript_path // "") end)'
+filter='.session_id = $sid | .cwd = $cwd | .repo = $repo | .status = $status | .updated_at = $ts | .updated_epoch = $epoch | .pid = $pid | .intent = (.intent // "") | .transcript_path = (if $tpath != "" then $tpath else (.transcript_path // "") end)'
 # サブエージェントの本数を知っているのは background_tasks を持つ Stop だけ。
 # 他イベントで代入すると、飛んでいるサブを 0 件に潰してしまうため既存値を保持する。
 if [ "$event" = "UserPromptSubmit" ] || [ "$event" = "Notification" ]; then
@@ -168,6 +170,7 @@ fi
 printf '%s' "$base" | "$JQ" \
   --arg sid "$session" \
   --arg cwd "$cwd" \
+  --arg repo "$repo" \
   --arg prompt "$prompt" \
   --arg status "$status" \
   --arg ts "$ts" \

@@ -118,6 +118,12 @@ struct SessionDetailView: View {
             }
 
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 5) {
+                if !session.repo.isEmpty {
+                    GridRow {
+                        metaLabel("repo")
+                        Text(session.repo).textSelection(.enabled)
+                    }
+                }
                 GridRow {
                     metaLabel("更新")
                     Text(session.updatedAt).monospacedDigit()

@@ -283,11 +283,20 @@ private struct SessionRow: View {
                         .scaledFont(11, monospacedDigit: true)
                         .foregroundStyle(Theme.textTertiary)
                 }
-                Text(session.parentPath.isEmpty ? " " : session.parentPath)
-                    .scaledFont(10.5)
-                    .foregroundStyle(Theme.textTertiary)
-                    .lineLimit(1)
-                    .truncationMode(.head)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(session.parentPath.isEmpty ? " " : session.parentPath)
+                        .lineLimit(1)
+                        .truncationMode(.head)
+                    if !session.repo.isEmpty {
+                        Spacer(minLength: 0)
+                        RepoLabel(repo: session.repo)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .layoutPriority(1)
+                    }
+                }
+                .scaledFont(10.5)
+                .foregroundStyle(Theme.textTertiary)
 
                 if !session.promptSummary.isEmpty {
                     Text(session.promptSummary)
