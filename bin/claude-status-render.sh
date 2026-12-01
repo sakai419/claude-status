@@ -109,6 +109,7 @@ done
         if (.status // "") == "watching" and stalled($now) then "\(($idle / 60) | floor)分以上経過" else "" end;
 
       # 1セッション分のブロック。左端に状態色の縦バーを引いて視覚的にまとめる。
+      # cwd が git リポジトリの中なら、プロジェクト名の次の行にリポジトリ名を出す。
       # $showstate=true のときはプロジェクト名の後ろに元の状態を添える（アイドル・キープ用）。
       # それ以外のセクションでも、キープの印が付いていれば 📌 を、待受中が長く止まっていれば経過を添える。
       def entry($col; $now; $showstate):
@@ -123,6 +124,9 @@ done
             + ( stale_note($now) as $n | if $n == "" then "" else "  \(dim)· \($n)\(r)" end ) ) as $sfx
         | ($now - (.updated_epoch // 0)) as $d
         | "  \(bar($col)) \(dim)\($pfx)\(r)\(bold)\($proj)\(r)\($sfx)",
+          ( if (.repo // "") != ""
+            then "  \(bar($col)) \(dim)repo\(r) \(short(.repo; 40))"
+            else empty end ),
           "  \(bar($col)) \(dim)直近\(r) \(short(.last_prompt; 30))",
           ( if (.intent // "") != ""
             then "  \(bar($col)) \(dim)意図\(r) \(short(.intent; 30))"
@@ -214,6 +218,7 @@ else
         kept:            ._kept,
         stale_note:      ._stale_note,
         cwd:             (.cwd // ""),
+        repo:            (.repo // ""),
         last_prompt:     (.last_prompt // ""),
         intent:          (.intent // ""),
         subagent_count:  (.subagent_count // 0),

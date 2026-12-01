@@ -52,6 +52,44 @@ is_claude_process() {
   return 1
 }
 
+# repo_name <dir>: dir が git リポジトリの中なら、そのリポジトリの名前を出す。外なら何も出さない。
+#   origin が URL（https / ssh / git@host:path）なら owner/name の形にする。
+#   origin が無い・ローカルのパスなら、本体の作業ツリーのディレクトリ名にする。
+#   worktree の中でも、作業ツリーのディレクトリ名ではなく本体のリポジトリ名を出す。
+repo_name() {
+  local dir="$1" common url rpath name
+  [ -n "$dir" ] && [ -d "$dir" ] || return 0
+  command -v git >/dev/null 2>&1 || return 0
+  # 状態を見るだけなので、index のロックを取りにいかない
+  common=$(GIT_OPTIONAL_LOCKS=0 git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 0
+  [ -n "$common" ] || return 0
+
+  url=$(git -C "$dir" config --get remote.origin.url 2>/dev/null || true)
+  case "$url" in
+    *://*) rpath=${url#*://}; rpath=${rpath#*/} ;;   # https://host/owner/name, ssh://git@host/owner/name
+    *@*:*) rpath=${url#*:} ;;                      # git@host:owner/name
+    *) rpath="" ;;
+  esac
+  rpath=${rpath%/}
+  rpath=${rpath%.git}
+  if [ -n "$rpath" ]; then
+    case "$rpath" in
+      */*) printf '%s\n' "$(basename "$(dirname "$rpath")")/$(basename "$rpath")" ;;
+      *) printf '%s\n' "$rpath" ;;
+    esac
+    return 0
+  fi
+
+  # 通常のリポジトリと worktree では common dir が <本体>/.git になる。
+  # submodule などそれ以外の形は、いまいる作業ツリーの名前で代える。
+  case "$common" in
+    */.git) name=$(basename "$(dirname "$common")") ;;
+    *) name=$(basename "$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null || printf '%s' "${common%.git}")") ;;
+  esac
+  [ -n "$name" ] && printf '%s\n' "$name"
+  return 0
+}
+
 # jq は PATH から探す。hook は PATH が絞られた環境で走ることがあるので、
 # よくある置き場所も見る。見つからなければ空のまま（呼び出し側で失敗する）。
 JQ=$(command -v jq 2>/dev/null || true)

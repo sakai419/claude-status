@@ -459,6 +459,8 @@ def detail_body(entry, width):
         head, icon, label, RESET, DIM, prefix, RESET, BOLD, proj, RESET))
     out.append(DIM + " ─────────" + RESET)
     out.append("")
+    if entry.get("repo"):
+        out.extend(wrap("%s repo%s %s" % (DIM, RESET, entry["repo"]), width))
     out.append("%s 更新%s %s %s(%s)%s" % (
         DIM, RESET, entry.get("updated_at") or "-",
         DIM, rel_time(entry.get("updated_epoch"), time.time()), RESET))
