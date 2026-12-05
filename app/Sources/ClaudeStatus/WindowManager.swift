@@ -122,6 +122,20 @@ final class WindowManager {
         NSApp.unhide(nil)
         panel.orderFrontRegardless()
         panel.makeKey()
+        Self.activate()
+    }
+
+    /// システムから見ても前面のアプリにする。
+    /// NSApp.activate() はアプリの中では前面になったことになるが、前のアプリが譲らないと
+    /// システムの前面のアプリは変わらず、Rectangle などはそのアプリのウィンドウを動かしてしまう
+    private static func activate() {
+        // 断られたとき（前面のアプリが終了しかけている等）は、せめてアプリの中では前面にしておく。
+        // そうしないと、よそをクリックしても、もう一度ショートカットを押しても引っ込まなくなる
+        if let front = NSWorkspace.shared.frontmostApplication,
+           front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+           NSRunningApplication.current.activate(from: front, options: []) {
+            return
+        }
         NSApp.activate()
     }
 
@@ -140,7 +154,7 @@ final class WindowManager {
             window.setFrameOrigin(NSPoint(x: area.midX - window.frame.width / 2,
                                           y: area.midY - window.frame.height / 2))
         }
-        NSApp.activate()
+        Self.activate()
         window.makeKeyAndOrderFront(nil)
     }
 
@@ -159,7 +173,7 @@ final class WindowManager {
 
     private func makePanel() -> NSPanel {
         // ノンアクティベーティングのパネルにすると、フルスクリーンのアプリの上にもデスクトップを移らずに出せる
-        let panel = NSPanel(
+        let panel = MainPanel(
             contentRect: NSRect(x: 0, y: 0, width: 980, height: 640),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel],
             backing: .buffered, defer: false)
@@ -204,40 +218,24 @@ final class WindowManager {
         panel.setFrame(frame, display: false)
     }
 
-    /// いま作業している画面。前面のアプリのいちばん手前のウィンドウがある画面を選び、
-    /// ウィンドウが無ければ（デスクトップを触っている等）マウスのある画面にする。
+    /// いま作業している画面。マウスカーソルのある画面にする。
+    /// 前面のアプリのウィンドウから選ぶと、Chrome などが主画面に置いている見えない補助ウィンドウを拾ってしまう
     private static func activeScreen() -> NSScreen? {
-        if NSApp.isActive, let screen = NSApp.keyWindow?.screen { return screen }
-        if let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
-           let bounds = frontWindowBounds(of: pid),
-           let screen = screen(containing: CGPoint(x: bounds.midX, y: bounds.midY)) {
-            return screen
-        }
         let mouse = NSEvent.mouseLocation
-        return NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) }
+        return NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
     }
+}
 
-    /// そのアプリのいちばん手前の通常のウィンドウの位置（画面の座標系に直したもの）。
-    /// 位置と持ち主は、画面収録の許可がなくても読める。
-    private static func frontWindowBounds(of pid: pid_t) -> CGRect? {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
-                                                    kCGNullWindowID) as? [[String: Any]] else { return nil }
-        // 手前から順に並んでいる
-        for info in list {
-            guard info[kCGWindowOwnerPID as String] as? pid_t == pid,
-                  info[kCGWindowLayer as String] as? Int == 0,
-                  let dict = info[kCGWindowBounds as String] as? NSDictionary,
-                  let rect = CGRect(dictionaryRepresentation: dict),
-                  rect.width > 40, rect.height > 40
-            else { continue }
-            // CoreGraphics は主画面の左上が原点で下向き。AppKit は左下が原点で上向き
-            let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
-            return CGRect(x: rect.minX, y: primaryHeight - rect.maxY, width: rect.width, height: rect.height)
-        }
-        return nil
-    }
+/// メインウィンドウのパネル。
+/// ノンアクティベーティングのパネルはアクセシビリティ上「システムのダイアログ」として見え、
+/// Rectangle などのウィンドウ整理アプリが動かす対象から外してしまうので、普通のウィンドウとして名乗る。
+private final class MainPanel: NSPanel {
+    override func accessibilitySubrole() -> NSAccessibility.Subrole? { .standardWindow }
 
-    private static func screen(containing point: CGPoint) -> NSScreen? {
-        NSScreen.screens.first { $0.frame.contains(point) }
+    /// 他のアプリからの問い合わせは古い API を通り、上の上書きだけでは届かないので、こちらも上書きする
+    @available(macOS, deprecated: 10.10)
+    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+        attribute == .subrole ? NSAccessibility.Subrole.standardWindow.rawValue
+            : super.accessibilityAttributeValue(attribute)
     }
 }
