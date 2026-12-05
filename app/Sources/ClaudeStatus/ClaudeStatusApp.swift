@@ -35,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         windows.show()
     }
 
-    /// Dock のアイコンを押したとき
+    /// 起動中にもう一度開いたとき（Finder や open コマンドから）
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         windows.show()
         return false
