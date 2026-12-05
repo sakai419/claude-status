@@ -122,7 +122,18 @@ final class WindowManager {
         NSApp.unhide(nil)
         panel.orderFrontRegardless()
         panel.makeKey()
-        NSApp.activate()
+        Self.activate()
+    }
+
+    /// システムから見ても前面のアプリにする。
+    /// NSApp.activate() はアプリの中では前面になったことになるが、前のアプリが譲らないと
+    /// システムの前面のアプリは変わらず、Rectangle などはそのアプリのウィンドウを動かしてしまう
+    private static func activate() {
+        if let front = NSWorkspace.shared.frontmostApplication, front != .current {
+            NSRunningApplication.current.activate(from: front, options: [])
+        } else {
+            NSApp.activate()
+        }
     }
 
     /// 引っ込めて、前に使っていたアプリに戻す
@@ -140,7 +151,7 @@ final class WindowManager {
             window.setFrameOrigin(NSPoint(x: area.midX - window.frame.width / 2,
                                           y: area.midY - window.frame.height / 2))
         }
-        NSApp.activate()
+        Self.activate()
         window.makeKeyAndOrderFront(nil)
     }
 
