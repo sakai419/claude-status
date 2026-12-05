@@ -129,11 +129,14 @@ final class WindowManager {
     /// NSApp.activate() はアプリの中では前面になったことになるが、前のアプリが譲らないと
     /// システムの前面のアプリは変わらず、Rectangle などはそのアプリのウィンドウを動かしてしまう
     private static func activate() {
-        if let front = NSWorkspace.shared.frontmostApplication, front != .current {
-            NSRunningApplication.current.activate(from: front, options: [])
-        } else {
-            NSApp.activate()
+        // 断られたとき（前面のアプリが終了しかけている等）は、せめてアプリの中では前面にしておく。
+        // そうしないと、よそをクリックしても、もう一度ショートカットを押しても引っ込まなくなる
+        if let front = NSWorkspace.shared.frontmostApplication,
+           front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+           NSRunningApplication.current.activate(from: front, options: []) {
+            return
         }
+        NSApp.activate()
     }
 
     /// 引っ込めて、前に使っていたアプリに戻す
